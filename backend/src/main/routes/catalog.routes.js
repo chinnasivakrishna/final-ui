@@ -16,6 +16,20 @@ router.get('/products/:idOrCode', (req, res) => catalogController.getProductById
 router.get('/catalogs', (req, res) => catalogController.getCatalogs(req, res));
 router.get('/catalogues', (req, res) => catalogController.getCatalogs(req, res));
 
+// Videos
+router.get('/videos', (req, res) => catalogController.getVideos(req, res));
+
+// Careers
+router.get('/careers', (req, res) => catalogController.getCareers(req, res));
+
+// Blogs & Articles
+router.get('/blogs', (req, res) => catalogController.getBlogs(req, res));
+router.get('/blogs/:id', (req, res) => catalogController.getBlogDetail(req, res));
+
+// Storefront settings (price visibility etc.)
+router.get('/settings', (req, res) => catalogController.getSiteSettings(req, res));
+router.get('/site-settings', (req, res) => catalogController.getSiteSettings(req, res));
+
 // Explore Spaces
 router.get('/spaces', (req, res) => catalogController.getSpaces(req, res));
 router.get('/spaces/:id', (req, res) => catalogController.getSpaceById(req, res));

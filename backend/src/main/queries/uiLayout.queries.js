@@ -11,6 +11,26 @@ const uiLayoutQueries = {
     if (slugOrId === 'about' || slugOrId === 'about-us') {
       return 24;
     }
+    if (slugOrId === 'blogs' || slugOrId === 'blogs-page') {
+      return 25;
+    }
+    if (slugOrId === 'awards' || slugOrId === 'awards-and-achievements' || slugOrId === 'awards-achievements') {
+      return 36;
+    }
+    if (slugOrId === 'events' || slugOrId === 'exhibitions-and-events' || slugOrId === 'exhibitions-events') {
+      return 37;
+    }
+    if (slugOrId === 'videos' || slugOrId === 'videos-page') {
+      try {
+        const [vRows] = await pool.query(
+          `SELECT DISTINCT c.page_route_id FROM tb_ui_components c WHERE c.component_key = 'featured-videos' AND c.status = 'active' LIMIT 1`
+        );
+        if (vRows.length > 0 && vRows[0].page_route_id) {
+          return Number(vRows[0].page_route_id);
+        }
+      } catch {}
+      return 39;
+    }
     if (!isNaN(Number(slugOrId))) {
       return Number(slugOrId);
     }
@@ -46,14 +66,16 @@ const uiLayoutQueries = {
          cnt.synced_at as updated_at
        FROM tb_ui_components c
        JOIN tb_ui_page_components pc 
-         ON c.id = pc.component_id AND pc.org_code = ? AND pc.status != 'inactive'
+         ON c.id = pc.component_id
+        AND (LOWER(pc.org_code) = LOWER(?) OR (LOWER(?) IN ('tait', 'taiton', 'org_taiton') AND LOWER(pc.org_code) IN ('tait', 'taiton', 'org_taiton')))
+        AND pc.status != 'inactive'
        JOIN tb_ui_component_content cnt 
          ON cnt.page_component_id = pc.id AND cnt.status = 'live'
        JOIN tb_ui_templates t 
          ON cnt.template_id = t.id
        WHERE c.page_route_id = ? AND c.status = 'active'
-       ORDER BY pc.sort_order ASC, c.id ASC`,
-      [cleanOrg, Number(pageRouteId)]
+       ORDER BY CASE WHEN LOWER(pc.org_code) = LOWER(?) THEN 0 ELSE 1 END, pc.sort_order ASC, c.id ASC, cnt.id DESC`,
+      [cleanOrg, cleanOrg, Number(pageRouteId), cleanOrg]
     );
     return rows;
   },

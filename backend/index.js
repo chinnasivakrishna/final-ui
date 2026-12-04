@@ -7,6 +7,7 @@ const logger = require('./src/utils/logger');
 const { testConnection, pool } = require('./src/resources/connection');
 const apiRoutes = require('./src/main/routes/api.routes');
 const customerRoutes = require('./src/main/routes/customer.routes');
+const seoService = require('./src/main/services/seo.service');
 
 const app = express();
 
@@ -76,6 +77,27 @@ app.get('/health/db', async (req, res) => {
   });
 });
 
+// Dynamic robots.txt & sitemap.xml for search crawlers
+app.get('/robots.txt', (req, res) => {
+  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.get('host') || 'taiton.in';
+  const origin = `${protocol}://${host}`;
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+});
+
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+    const host = req.get('host') || 'taiton.in';
+    const origin = `${protocol}://${host}`;
+    const xml = await seoService.generateSitemapXml(origin, 'taiton');
+    res.type('application/xml').send(xml);
+  } catch (err) {
+    logger.warn('Failed generating sitemap.xml:', err.message);
+    res.status(500).type('text/plain').send('Error generating sitemap');
+  }
+});
+
 // Primary Web Backend API Routes mounted strictly under /api
 app.use('/api', customerRoutes);
 app.use('/api', apiRoutes);
@@ -91,10 +113,11 @@ const clientDist = frontendCandidates.find((dir) => fs.existsSync(path.join(dir,
 
 if (clientDist) {
   logger.info(`Serving static frontend build from: ${clientDist}`);
-  app.use(express.static(clientDist));
+  // Disable auto index so "/" passes through SSR SEO injection below
+  app.use(express.static(clientDist, { index: false }));
 
-  // SPA fallback: any non-API, non-uploads, non-health GET request serves index.html
-  app.get('*', (req, res, next) => {
+  // SPA fallback with dynamic server-side SEO <head> injection for crawlers & social share previews
+  app.get('*', async (req, res, next) => {
     if (
       req.originalUrl.startsWith('/api') ||
       req.originalUrl.startsWith('/uploads') ||
@@ -103,10 +126,27 @@ if (clientDist) {
       return next();
     }
     // Do not send HTML for missing static assets (images, fonts, scripts, stylesheets)
-    if (/\.(png|jpe?g|gif|svg|webp|ico|css|js|map|woff2?|ttf|eot|pdf)$/i.test(req.path)) {
+    if (/\.(png|jpe?g|gif|svg|webp|ico|css|js|map|woff2?|ttf|eot|pdf|xml|txt)$/i.test(req.path)) {
       return res.status(404).end();
     }
-    res.sendFile(path.join(clientDist, 'index.html'));
+    try {
+      const indexPath = path.join(clientDist, 'index.html');
+      const baseHtml = await fs.promises.readFile(indexPath, 'utf8');
+      const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+      const host = req.get('host') || '';
+      const origin = host ? `${protocol}://${host}` : '';
+      const seo = await seoService.getSeoForRequest({
+        route: req.path || '/',
+        query: req.query || {},
+        orgCode: 'taiton',
+        origin,
+      });
+      const renderedHtml = seoService.injectMetaIntoHtml(baseHtml, seo);
+      res.type('html').send(renderedHtml);
+    } catch (e) {
+      logger.warn('SSR SEO HTML fallback error:', e.message);
+      res.sendFile(path.join(clientDist, 'index.html'));
+    }
   });
 }
 

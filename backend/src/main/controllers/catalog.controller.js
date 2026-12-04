@@ -138,6 +138,70 @@ class CatalogController {
       return res.status(500).json({ success: false, message: 'Failed to delete space' });
     }
   }
+
+  // GET /api/videos
+  async getVideos(req, res) {
+    try {
+      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const result = await catalogService.getVideos(orgCode);
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('CatalogController.getVideos error:', error.message);
+      return res.status(500).json({ success: false, message: 'Failed to retrieve videos' });
+    }
+  }
+
+  // GET /api/careers
+  async getCareers(req, res) {
+    try {
+      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const result = await catalogService.getCareers(orgCode);
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('CatalogController.getCareers error:', error.message);
+      return res.status(500).json({ success: false, message: 'Failed to retrieve careers' });
+    }
+  }
+
+  // GET /api/settings
+  async getSiteSettings(req, res) {
+    try {
+      const result = await catalogService.getSiteSettings();
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('CatalogController.getSiteSettings error:', error.message);
+      return res.status(200).json({ success: true, settings: { priceVisibility: 'logged_in' } });
+    }
+  }
+
+  // GET /api/blogs
+  async getBlogs(req, res) {
+    try {
+      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const { category, search } = req.query;
+      const result = await catalogService.getBlogs(orgCode, { category, search });
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('CatalogController.getBlogs error:', error.message);
+      return res.status(500).json({ success: false, message: 'Failed to retrieve blogs', blogs: [] });
+    }
+  }
+
+  // GET /api/blogs/:id
+  async getBlogDetail(req, res) {
+    try {
+      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const { id } = req.params;
+      const result = await catalogService.getBlogDetail(id, orgCode);
+      if (!result.success || !result.blog) {
+        return res.status(404).json(result);
+      }
+      return res.status(200).json(result);
+    } catch (error) {
+      logger.error('CatalogController.getBlogDetail error:', error.message);
+      return res.status(500).json({ success: false, message: 'Failed to retrieve blog detail' });
+    }
+  }
 }
 
 module.exports = new CatalogController();
