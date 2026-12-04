@@ -1,14 +1,15 @@
 const uiLayoutQueries = require('../queries/uiLayout.queries');
 const catalogService = require('./catalog.service');
 const { pool } = require('../../resources/connection');
+const config = require('../../config');
 const logger = require('../../utils/logger');
 
 class UiLayoutService {
   /**
    * Retrieve published component configurations for a page
    */
-  async getPublishedPageConfig(orgCode = 'taiton', pageSlug = 'home') {
-    const cleanOrg = orgCode || 'taiton';
+  async getPublishedPageConfig(orgCode = config.orgCode, pageSlug = 'home') {
+    const cleanOrg = orgCode;
     const pageRouteId = await uiLayoutQueries.getPageRouteId(pageSlug);
 
     const rows = await uiLayoutQueries.getPublishedPageConfig(cleanOrg, pageRouteId);

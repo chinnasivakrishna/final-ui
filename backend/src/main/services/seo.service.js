@@ -1,5 +1,6 @@
 const { pool } = require('../../resources/connection');
 const catalogService = require('./catalog.service');
+const config = require('../../config');
 const logger = require('../../utils/logger');
 
 const ROUTE_ALIASES = {
@@ -75,10 +76,10 @@ function escapeHtml(str) {
 
 class SeoService {
   _orgFilterSql(col = 'org_code') {
-    return `(LOWER(${col}) = LOWER(?) OR (LOWER(?) IN ('tait', 'taiton', 'org_taiton') AND LOWER(${col}) IN ('tait', 'taiton', 'org_taiton')))`;
+    return `LOWER(${col}) = LOWER(?)`;
   }
 
-  async _findSeoRow(candidates, orgCode = 'taiton') {
+  async _findSeoRow(candidates, orgCode = config.orgCode) {
     if (!candidates || candidates.length === 0) return null;
     const placeholders = candidates.map(() => '?').join(', ');
     const [rows] = await pool.query(
@@ -92,13 +93,13 @@ class SeoService {
          AND (view IS NULL OR LOWER(view) != 'hide')
        ORDER BY is_page_seo DESC, id DESC
        LIMIT 1`,
-      [...candidates.map((c) => String(c).toLowerCase()), orgCode, orgCode]
+      [...candidates.map((c) => String(c).toLowerCase()), orgCode]
     );
     return rows.length > 0 ? rows[0] : null;
   }
 
-  async getSeoForRequest({ route = '/', query = {}, orgCode = 'taiton', origin = '' } = {}) {
-    const cleanOrg = orgCode || 'taiton';
+  async getSeoForRequest({ route = '/', query = {}, orgCode = config.orgCode, origin = '' } = {}) {
+    const cleanOrg = orgCode;
     const rawRoute = String(route || '/');
     const [pathOnly, rawQueryStr] = rawRoute.split('?');
     const parsedQuery = { ...query };
@@ -139,8 +140,8 @@ class SeoService {
           `SELECT p.id, p.product, p.pdt_code, p.primary_img, info.\`desc\`
            FROM tb_pdt_products p
            LEFT JOIN tb_pdt_product_info info ON info.pdt_id = p.id
-           WHERE p.id = ? LIMIT 1`,
-          [Number(parsedQuery.id)]
+           WHERE p.id = ? AND ${this._orgFilterSql('p.org_code')} LIMIT 1`,
+          [Number(parsedQuery.id), cleanOrg]
         );
         if (pRows.length > 0) {
           const p = pRows[0];
@@ -157,8 +158,8 @@ class SeoService {
       } else if (canonicalPath === '/product-category' && parsedQuery.id) {
         row = await this._findSeoRow([`cat-${parsedQuery.id}`, `subcat-${parsedQuery.id}`], cleanOrg);
         const [cRows] = await pool.query(
-          `SELECT id, category, description, img, banner_img FROM tb_pdt_categories WHERE id = ? LIMIT 1`,
-          [Number(parsedQuery.id)]
+          `SELECT id, category, description, img, banner_img FROM tb_pdt_categories WHERE id = ? AND ${this._orgFilterSql('org_code')} LIMIT 1`,
+          [Number(parsedQuery.id), cleanOrg]
         );
         if (cRows.length > 0) {
           const c = cRows[0];
@@ -285,7 +286,7 @@ class SeoService {
     return updated;
   }
 
-  async generateSitemapXml(origin = 'https://taiton.in', orgCode = 'taiton') {
+  async generateSitemapXml(origin = '', orgCode = config.orgCode) {
     const cleanOrigin = origin.replace(/\/+$/, '');
     const urls = [];
     const seen = new Set();
@@ -310,7 +311,7 @@ class SeoService {
            AND ${this._orgFilterSql('org_code')}
            AND (status IS NULL OR LOWER(status) IN ('live', 'active'))
            AND (view IS NULL OR LOWER(view) != 'hide')`,
-        [orgCode, orgCode]
+        [orgCode]
       );
       for (const r of pageRows) {
         if (String(r.robot || '').toLowerCase().includes('noindex')) continue;
@@ -321,7 +322,7 @@ class SeoService {
       const [cats] = await pool.query(
         `SELECT id, synced_at FROM tb_pdt_categories
          WHERE ${this._orgFilterSql('org_code')} AND LOWER(status) IN ('live', 'active')`,
-        [orgCode, orgCode]
+        [orgCode]
       );
       for (const c of cats) {
         addUrl(`/product-category?id=${c.id}`, c.synced_at, '0.75', 'weekly');
@@ -330,7 +331,7 @@ class SeoService {
       const [pdts] = await pool.query(
         `SELECT id, synced_at FROM tb_pdt_products
          WHERE ${this._orgFilterSql('org_code')} AND LOWER(status) IN ('live', 'active')`,
-        [orgCode, orgCode]
+        [orgCode]
       );
       for (const p of pdts) {
         addUrl(`/product-detail?id=${p.id}`, p.synced_at, '0.8', 'weekly');
@@ -339,7 +340,7 @@ class SeoService {
       const [blogs] = await pool.query(
         `SELECT id, synced_at FROM tb_web_blogs
          WHERE ${this._orgFilterSql('org_code')} AND LOWER(status) IN ('live', 'active')`,
-        [orgCode, orgCode]
+        [orgCode]
       );
       for (const b of blogs) {
         addUrl(`/blog-detail?id=${b.id}`, b.synced_at, '0.7', 'weekly');

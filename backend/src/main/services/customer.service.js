@@ -65,7 +65,7 @@ class CustomerService {
     } else {
       // 4. Automatic Signup if account does not exist
       const [insertRes] = await pool.query(queries.createCustomer, [
-        'taiton',
+        config.orgCode,
         name,
         email,
         avatar,

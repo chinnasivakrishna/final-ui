@@ -14,6 +14,8 @@ function validateConfig(config) {
   if (!config.db.password) missing.push('DB_PASSWORD');
   if (!config.db.name) missing.push('DB_NAME');
 
+  if (!config.orgCode) missing.push('ORG_CODE');
+
   if (missing.length > 0) {
     const errorMsg = `[Config] Missing required environment variables: ${missing.join(', ')}`;
     if (config.env === 'production') {
@@ -28,6 +30,7 @@ const config = {
   env: process.env.NODE_ENV || 'development',
   isProduction: (process.env.NODE_ENV || 'development') === 'production',
   port: parseInt(process.env.PORT, 10) || 8789,
+  orgCode: String(process.env.ORG_CODE ?? '').trim(),
   cors: {
     origin: process.env.CORS_ORIGIN || '*',
   },

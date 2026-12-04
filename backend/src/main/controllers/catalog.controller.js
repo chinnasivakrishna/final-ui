@@ -1,11 +1,12 @@
 const catalogService = require('../services/catalog.service');
+const config = require('../../config');
 const logger = require('../../utils/logger');
 
 class CatalogController {
   // GET /api/categories
   async getCategories(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const result = await catalogService.getCategories(orgCode);
       return res.status(200).json(result);
     } catch (error) {
@@ -18,7 +19,7 @@ class CatalogController {
   async getSubcategories(req, res) {
     try {
       const catId = req.query.catId || req.query.categoryId || req.query.cat || req.query.category_id || null;
-      const result = await catalogService.getSubcategories(catId);
+      const result = await catalogService.getSubcategories(catId, config.orgCode);
       return res.status(200).json(result);
     } catch (error) {
       logger.error('CatalogController.getSubcategories error:', error.message);
@@ -42,6 +43,7 @@ class CatalogController {
         search: search ? String(search).trim() : undefined,
         limit: parsedLimit,
         offset: parsedOffset,
+        orgCode: config.orgCode,
       });
       return res.status(200).json(result);
     } catch (error) {
@@ -57,7 +59,7 @@ class CatalogController {
       if (!idOrCode || !String(idOrCode).trim()) {
         return res.status(400).json({ success: false, message: 'Product ID or Code is required' });
       }
-      const result = await catalogService.getProductDetail(String(idOrCode).trim());
+      const result = await catalogService.getProductDetail(String(idOrCode).trim(), config.orgCode);
       if (!result.success) {
         return res.status(404).json(result);
       }
@@ -72,7 +74,7 @@ class CatalogController {
   async getCatalogs(req, res) {
     try {
       const { category } = req.query;
-      const result = await catalogService.getCatalogs(category ? String(category).trim() : null);
+      const result = await catalogService.getCatalogs(category ? String(category).trim() : null, config.orgCode);
       return res.status(200).json(result);
     } catch (error) {
       logger.error('CatalogController.getCatalogs error:', error.message);
@@ -83,7 +85,7 @@ class CatalogController {
   // GET /api/spaces
   async getSpaces(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const result = await catalogService.getSpaces(orgCode);
       return res.status(200).json(result);
     } catch (error) {
@@ -96,7 +98,7 @@ class CatalogController {
   async getSpaceById(req, res) {
     try {
       const { id } = req.params;
-      const orgCode = req.query.org_code || 'taiton';
+      const orgCode = config.orgCode;
       const result = await catalogService.getSpaces(orgCode);
       const space = (result.spaces || []).find((s) => String(s.id) === String(id));
       if (!space) {
@@ -112,7 +114,7 @@ class CatalogController {
   // POST /api/spaces
   async saveSpace(req, res) {
     try {
-      const orgCode = req.query.org_code || req.body?.org_code || 'taiton';
+      const orgCode = config.orgCode;
       if (!req.body || typeof req.body !== 'object') {
         return res.status(400).json({ success: false, message: 'Invalid space payload' });
       }
@@ -142,7 +144,7 @@ class CatalogController {
   // GET /api/videos
   async getVideos(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const result = await catalogService.getVideos(orgCode);
       return res.status(200).json(result);
     } catch (error) {
@@ -154,7 +156,7 @@ class CatalogController {
   // GET /api/careers
   async getCareers(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const result = await catalogService.getCareers(orgCode);
       return res.status(200).json(result);
     } catch (error) {
@@ -177,7 +179,7 @@ class CatalogController {
   // GET /api/blogs
   async getBlogs(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const { category, search } = req.query;
       const result = await catalogService.getBlogs(orgCode, { category, search });
       return res.status(200).json(result);
@@ -190,7 +192,7 @@ class CatalogController {
   // GET /api/blogs/:id
   async getBlogDetail(req, res) {
     try {
-      const orgCode = req.query.org_code || req.headers?.['x-org-code'] || 'taiton';
+      const orgCode = config.orgCode;
       const { id } = req.params;
       const result = await catalogService.getBlogDetail(id, orgCode);
       if (!result.success || !result.blog) {

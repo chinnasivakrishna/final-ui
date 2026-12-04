@@ -1,4 +1,5 @@
 const catalogQueries = require('../queries/catalog.queries');
+const config = require('../../config');
 const logger = require('../../utils/logger');
 
 function safeJsonParse(val, fallback = null) {
@@ -82,7 +83,7 @@ function formatProductVariants(dbVariants = [], infoVariants = []) {
 }
 
 class CatalogService {
-  async getCategories(orgCode = 'taiton') {
+  async getCategories(orgCode = config.orgCode) {
     try {
       const allRows = await catalogQueries.getCategories(orgCode);
 
@@ -146,9 +147,9 @@ class CatalogService {
     }
   }
 
-  async getSubcategories(catId = null) {
+  async getSubcategories(catId = null, orgCode = config.orgCode) {
     try {
-      const rows = await catalogQueries.getSubcategories(catId);
+      const rows = await catalogQueries.getSubcategories(catId, orgCode);
       const subcategories = rows.map((r) => ({
         id: r.id,
         catId: r.cat_id,
@@ -220,9 +221,9 @@ class CatalogService {
     }
   }
 
-  async getProductDetail(codeOrId) {
+  async getProductDetail(codeOrId, orgCode = config.orgCode) {
     try {
-      const p = await catalogQueries.getProductByCodeOrId(codeOrId);
+      const p = await catalogQueries.getProductByCodeOrId(codeOrId, orgCode);
       if (!p) {
         return { success: false, message: `Product not found for: ${codeOrId}`, product: null };
       }
@@ -288,9 +289,9 @@ class CatalogService {
     }
   }
 
-  async getCatalogs(category = null) {
+  async getCatalogs(category = null, orgCode = config.orgCode) {
     try {
-      const rows = await catalogQueries.getCatalogs(category);
+      const rows = await catalogQueries.getCatalogs(category, orgCode);
       const parsePageGroups = (raw) => {
         if (Array.isArray(raw)) return raw;
         if (typeof raw === 'string' && raw.trim()) {
@@ -340,7 +341,7 @@ class CatalogService {
     }
   }
 
-  async getSpaces(orgCode = 'taiton') {
+  async getSpaces(orgCode = config.orgCode) {
     try {
       const rows = await catalogQueries.getSpaces(orgCode);
       const spaces = [];
@@ -398,7 +399,7 @@ class CatalogService {
     }
   }
 
-  async saveSpace(spaceData, orgCode = 'taiton') {
+  async saveSpace(spaceData, orgCode = config.orgCode) {
     try {
       const spaceId = await catalogQueries.saveSpace(spaceData, orgCode);
       return { success: true, spaceId, message: 'Space saved successfully' };
@@ -418,7 +419,7 @@ class CatalogService {
     }
   }
 
-  async getVideos(orgCode = 'taiton') {
+  async getVideos(orgCode = config.orgCode) {
     try {
       const rows = await catalogQueries.getVideos(orgCode);
       const videos = (rows || []).map((v) => ({
@@ -446,7 +447,7 @@ class CatalogService {
     }
   }
 
-  async getCareers(orgCode = 'taiton') {
+  async getCareers(orgCode = config.orgCode) {
     const toList = (val) => {
       if (Array.isArray(val)) return val.map((x) => String(x).trim()).filter(Boolean);
       if (typeof val === 'string') {
@@ -601,7 +602,7 @@ class CatalogService {
     };
   }
 
-  async getBlogs(orgCode = 'taiton', filters = {}) {
+  async getBlogs(orgCode = config.orgCode, filters = {}) {
     try {
       const rows = await catalogQueries.getBlogs(orgCode, filters);
       const blogs = (rows || []).map((b) => this._formatBlogRow(b));
@@ -612,7 +613,7 @@ class CatalogService {
     }
   }
 
-  async getBlogDetail(idOrSlug, orgCode = 'taiton') {
+  async getBlogDetail(idOrSlug, orgCode = config.orgCode) {
     try {
       const row = await catalogQueries.getBlogByIdOrSlug(idOrSlug, orgCode);
       if (!row) {

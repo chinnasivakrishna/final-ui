@@ -1,15 +1,17 @@
 const { pool } = require('../../resources/connection');
+const config = require('../../config');
 
 const catalogQueries = {
   /**
    * Get all live categories from tb_pdt_categories
    */
-  async getCategories(orgCode = 'taiton') {
+  async getCategories(orgCode = config.orgCode) {
     const [rows] = await pool.query(
       `SELECT id, org_code, type, parent_id, category AS name, category AS title, category, description, img AS image, img, catalog_id, status, sort_order
        FROM tb_pdt_categories
-       WHERE status = 'live'
-       ORDER BY sort_order ASC, id ASC`
+       WHERE status = 'live' AND LOWER(org_code) = LOWER(?)
+       ORDER BY sort_order ASC, id ASC`,
+      [orgCode]
     );
     return rows;
   },
@@ -17,7 +19,7 @@ const catalogQueries = {
   /**
    * Get subcategories from tb_pdt_categories, optionally filtered by catId
    */
-  async getSubcategories(catId = null) {
+  async getSubcategories(catId = null, orgCode = config.orgCode) {
     if (catId && catId !== 'all' && catId !== 'All') {
       const isNum = !isNaN(Number(catId));
       let parentIds = [];
@@ -26,8 +28,8 @@ const catalogQueries = {
       } else {
         const clean = String(catId).toLowerCase().replace(/-/g, ' ');
         const [found] = await pool.query(
-          `SELECT id FROM tb_pdt_categories WHERE status = 'live' AND (category LIKE ? OR id = ?)`,
-          [`%${clean}%`, Number(catId) || 0]
+          `SELECT id FROM tb_pdt_categories WHERE status = 'live' AND LOWER(org_code) = LOWER(?) AND (category LIKE ? OR id = ?)`,
+          [orgCode, `%${clean}%`, Number(catId) || 0]
         );
         parentIds = found.map((f) => f.id);
       }
@@ -40,9 +42,9 @@ const catalogQueries = {
       const [rows] = await pool.query(
         `SELECT id, parent_id AS cat_id, type, category AS name, category AS title, category, img AS image, img, status, sort_order
          FROM tb_pdt_categories
-         WHERE status = 'live' AND (parent_id IN (?) OR id IN (?))
+         WHERE status = 'live' AND LOWER(org_code) = LOWER(?) AND (parent_id IN (?) OR id IN (?))
          ORDER BY sort_order ASC, id ASC`,
-        [parentIds, parentIds]
+        [orgCode, parentIds, parentIds]
       );
       return rows;
     }
@@ -51,8 +53,9 @@ const catalogQueries = {
     const [rows] = await pool.query(
       `SELECT id, parent_id AS cat_id, type, category AS name, category AS title, category, img AS image, img, status, sort_order
        FROM tb_pdt_categories
-       WHERE status = 'live' AND (type IN ('sc', 's2c') OR parent_id > 0)
-       ORDER BY sort_order ASC, id ASC`
+       WHERE status = 'live' AND LOWER(org_code) = LOWER(?) AND (type IN ('sc', 's2c') OR parent_id > 0)
+       ORDER BY sort_order ASC, id ASC`,
+      [orgCode]
     );
     return rows;
   },
@@ -60,13 +63,14 @@ const catalogQueries = {
   /**
    * Get all live products with hierarchy-aware category filtering
    */
-  async getProducts({ categoryId, subId, search, limit = 100, offset = 0 } = {}) {
+  async getProducts({ categoryId, subId, search, limit = 100, offset = 0, orgCode = config.orgCode } = {}) {
     let targetCategoryIds = null;
     const filterTarget = subId || categoryId;
 
     if (filterTarget && filterTarget !== 'All' && filterTarget !== 'all') {
       const [allCats] = await pool.query(
-        `SELECT id, parent_id, type, category FROM tb_pdt_categories WHERE status = 'live'`
+        `SELECT id, parent_id, type, category FROM tb_pdt_categories WHERE status = 'live' AND LOWER(org_code) = LOWER(?)`,
+        [orgCode]
       );
 
       const isNum = !isNaN(Number(filterTarget));
@@ -113,9 +117,9 @@ const catalogQueries = {
       LEFT JOIN tb_pdt_categories parent_cat ON c.parent_id = parent_cat.id
       LEFT JOIN tb_pdt_categories grandparent_cat ON parent_cat.parent_id = grandparent_cat.id
       LEFT JOIN tb_pdt_product_info pi ON p.id = pi.pdt_id
-      WHERE p.status = 'live'
+      WHERE p.status = 'live' AND LOWER(p.org_code) = LOWER(?)
     `;
-    const params = [];
+    const params = [orgCode];
 
     if (targetCategoryIds && targetCategoryIds.length > 0) {
       sql += ` AND (p.parent_id IN (?) OR p.sub_id IN (?))`;
@@ -156,7 +160,7 @@ const catalogQueries = {
   /**
    * Get single product by code or ID
    */
-  async getProductByCodeOrId(codeOrId) {
+  async getProductByCodeOrId(codeOrId, orgCode = config.orgCode) {
     const isNum = !isNaN(Number(codeOrId));
     const numId = isNum ? Number(codeOrId) : -1;
     const [rows] = await pool.query(
@@ -177,9 +181,9 @@ const catalogQueries = {
       LEFT JOIN tb_pdt_categories parent_cat ON c.parent_id = parent_cat.id
       LEFT JOIN tb_pdt_categories grandparent_cat ON parent_cat.parent_id = grandparent_cat.id
       LEFT JOIN tb_pdt_product_info pi ON p.id = pi.pdt_id
-      WHERE (p.pdt_code = ? OR p.id = ?) AND p.status = 'live'
+      WHERE (p.pdt_code = ? OR p.id = ?) AND p.status = 'live' AND LOWER(p.org_code) = LOWER(?)
       LIMIT 1`,
-      [String(codeOrId), numId]
+      [String(codeOrId), numId, orgCode]
     );
 
     if (!rows[0]) return null;
@@ -246,16 +250,16 @@ const catalogQueries = {
   /**
    * Get catalogs
    */
-  async getCatalogs(category = null) {
+  async getCatalogs(category = null, orgCode = config.orgCode) {
     let sql = `
       SELECT id, org_code, name AS title, category,
              file_url AS downloadUrl, file_url, file_url_priced, file_url_priced AS downloadUrlPriced,
              thumbnail_img AS image, publish_year, product_page_thumbnail,
              page_name, image_1, image_2, page_groups, status, synced_at
       FROM tb_web_catalogs
-      WHERE status = 'live'
+      WHERE status = 'live' AND LOWER(org_code) = LOWER(?)
     `;
-    const params = [];
+    const params = [orgCode];
     if (category && category !== 'all') {
       sql += ` AND LOWER(category) = LOWER(?)`;
       params.push(category);
@@ -268,12 +272,13 @@ const catalogQueries = {
   /**
    * Get live explore spaces
    */
-  async getSpaces(orgCode = 'taiton') {
+  async getSpaces(orgCode = config.orgCode) {
     const [rows] = await pool.query(
       `SELECT id, org_code, title AS name, title, description, image_url AS img, image_url, view, sort_order
        FROM tb_web_spaces
-       WHERE status = 'live' AND (view = 'view' OR view IS NULL)
-       ORDER BY sort_order ASC, id ASC`
+       WHERE status = 'live' AND (view = 'view' OR view IS NULL) AND LOWER(org_code) = LOWER(?)
+       ORDER BY sort_order ASC, id ASC`,
+      [orgCode]
     );
     return rows;
   },
@@ -312,7 +317,7 @@ const catalogQueries = {
   /**
    * Create or update space with hotspots
    */
-  async saveSpace(spaceData, orgCode = 'taiton') {
+  async saveSpace(spaceData, orgCode = config.orgCode) {
     const { id, name, title, description = '', img, image = '', pts = [] } = spaceData;
     const finalTitle = title || name || 'New Space';
     const finalImg = img || image || '';
@@ -359,14 +364,14 @@ const catalogQueries = {
   /**
    * Get all live & visible videos from tb_web_videos
    */
-  async getVideos(orgCode = 'taiton') {
+  async getVideos(orgCode = config.orgCode) {
     const [rows] = await pool.query(
       `SELECT id, org_code, title, subtitle, category, sub_category, year, duration,
               description, thumbnail_img, video_url, featured_type, featured_tag,
               view, status, sort_order
        FROM tb_web_videos
        WHERE status = 'live' AND view = 'view'
-         AND (LOWER(org_code) = LOWER(?) OR LOWER(org_code) IN ('tait', 'taiton'))
+         AND LOWER(org_code) = LOWER(?)
        ORDER BY sort_order ASC, id DESC`,
       [orgCode]
     );
@@ -376,13 +381,13 @@ const catalogQueries = {
   /**
    * Get all live career openings from tb_web_careers
    */
-  async getCareers(orgCode = 'taiton') {
+  async getCareers(orgCode = config.orgCode) {
     const [rows] = await pool.query(
       `SELECT id, org_code, title, department, location, employment_type,
               description, requirements, apply_link, status, synced_at
        FROM tb_web_careers
        WHERE status = 'live'
-         AND (LOWER(org_code) = LOWER(?) OR LOWER(org_code) IN ('tait', 'taiton'))
+         AND LOWER(org_code) = LOWER(?)
        ORDER BY id ASC`,
       [orgCode]
     );
@@ -408,7 +413,7 @@ const catalogQueries = {
   /**
    * Get live blog articles from tb_web_blogs + tb_web_blog_content
    */
-  async getBlogs(orgCode = 'taiton', { category = null, search = null } = {}) {
+  async getBlogs(orgCode = config.orgCode, { category = null, search = null } = {}) {
     let sql = `
       SELECT b.id, b.org_code, b.highlighter, b.title, b.description, b.written_by,
              b.status, b.content_version, b.created_at, b.synced_at,
@@ -416,7 +421,7 @@ const catalogQueries = {
       FROM tb_web_blogs b
       LEFT JOIN tb_web_blog_content bc ON b.id = bc.blog_id
       WHERE b.status = 'live'
-        AND (LOWER(b.org_code) = LOWER(?) OR LOWER(b.org_code) IN ('tait', 'taiton'))
+        AND LOWER(b.org_code) = LOWER(?)
     `;
     const params = [orgCode];
     if (category && category !== 'All') {
@@ -436,7 +441,7 @@ const catalogQueries = {
   /**
    * Get single live blog detail by numeric ID or url_slug
    */
-  async getBlogByIdOrSlug(idOrSlug, orgCode = 'taiton') {
+  async getBlogByIdOrSlug(idOrSlug, orgCode = config.orgCode) {
     const clean = String(idOrSlug || '').trim();
     if (!clean) return null;
     const isNum = /^\d+$/.test(clean);
@@ -447,7 +452,7 @@ const catalogQueries = {
       FROM tb_web_blogs b
       LEFT JOIN tb_web_blog_content bc ON b.id = bc.blog_id
       WHERE b.status = 'live'
-        AND (LOWER(b.org_code) = LOWER(?) OR LOWER(b.org_code) IN ('tait', 'taiton'))
+        AND LOWER(b.org_code) = LOWER(?)
     `;
     const params = [orgCode];
     if (isNum) {

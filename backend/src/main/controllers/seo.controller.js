@@ -1,11 +1,12 @@
 const seoService = require('../services/seo.service');
+const config = require('../../config');
 const logger = require('../../utils/logger');
 
 class SeoController {
   async getSeoByRoute(req, res) {
     try {
       const route = req.query.route || req.query.path || '/';
-      const orgCode = req.headers['x-org-code'] || req.query.org_code || 'taiton';
+      const orgCode = config.orgCode;
       const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
       const host = req.get('host') || '';
       const origin = host ? `${protocol}://${host}` : '';

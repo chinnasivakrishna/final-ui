@@ -52,7 +52,6 @@ const uiLayoutQueries = {
    * Retrieve published component configurations for a page (Public Web UI)
    */
   async getPublishedPageConfig(orgCode, pageRouteId) {
-    const cleanOrg = orgCode || 'taiton';
     const [rows] = await pool.query(
       `SELECT 
          c.id as component_id,
@@ -67,15 +66,16 @@ const uiLayoutQueries = {
        FROM tb_ui_components c
        JOIN tb_ui_page_components pc 
          ON c.id = pc.component_id
-        AND (LOWER(pc.org_code) = LOWER(?) OR (LOWER(?) IN ('tait', 'taiton', 'org_taiton') AND LOWER(pc.org_code) IN ('tait', 'taiton', 'org_taiton')))
+        AND LOWER(pc.org_code) = LOWER(?)
         AND pc.status != 'inactive'
        JOIN tb_ui_component_content cnt 
          ON cnt.page_component_id = pc.id AND cnt.status = 'live'
        JOIN tb_ui_templates t 
          ON cnt.template_id = t.id
        WHERE c.page_route_id = ? AND c.status = 'active'
-       ORDER BY CASE WHEN LOWER(pc.org_code) = LOWER(?) THEN 0 ELSE 1 END, pc.sort_order ASC, c.id ASC, cnt.id DESC`,
-      [cleanOrg, cleanOrg, Number(pageRouteId), cleanOrg]
+         AND LOWER(c.component_key) NOT IN ('solution-application-areas', 'solutions')
+       ORDER BY pc.sort_order ASC, c.id ASC, cnt.id DESC`,
+      [orgCode, Number(pageRouteId)]
     );
     return rows;
   },

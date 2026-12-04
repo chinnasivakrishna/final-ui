@@ -80,17 +80,17 @@ app.get('/health/db', async (req, res) => {
 // Dynamic robots.txt & sitemap.xml for search crawlers
 app.get('/robots.txt', (req, res) => {
   const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-  const host = req.get('host') || 'taiton.in';
-  const origin = `${protocol}://${host}`;
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+  const host = req.get('host') || '';
+  const origin = host ? `${protocol}://${host}` : '';
+  res.type('text/plain').send(`User-agent: *\nAllow: /\n${origin ? `Sitemap: ${origin}/sitemap.xml\n` : ''}`);
 });
 
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-    const host = req.get('host') || 'taiton.in';
-    const origin = `${protocol}://${host}`;
-    const xml = await seoService.generateSitemapXml(origin, 'taiton');
+    const host = req.get('host') || '';
+    const origin = host ? `${protocol}://${host}` : '';
+    const xml = await seoService.generateSitemapXml(origin, config.orgCode);
     res.type('application/xml').send(xml);
   } catch (err) {
     logger.warn('Failed generating sitemap.xml:', err.message);
@@ -138,7 +138,7 @@ if (clientDist) {
       const seo = await seoService.getSeoForRequest({
         route: req.path || '/',
         query: req.query || {},
-        orgCode: 'taiton',
+        orgCode: config.orgCode,
         origin,
       });
       const renderedHtml = seoService.injectMetaIntoHtml(baseHtml, seo);

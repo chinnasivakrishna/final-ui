@@ -86,8 +86,8 @@ class ContactController {
 
       const [result] = await pool.query(
         `INSERT INTO tb_web_contact (org_code, request_type, full_name, email, phone, subject, message, metadata_json, status, is_read)
-         VALUES ('taiton', ?, ?, ?, ?, ?, ?, ?, 'new', 0)`,
-        [normalizedType, contactName, email || null, phone || null, resolvedSubject, contactMsg, JSON.stringify(metadata)]
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', 0)`,
+        [config.orgCode, normalizedType, contactName, email || null, phone || null, resolvedSubject, contactMsg, JSON.stringify(metadata)]
       );
 
       return res.status(201).json({
@@ -248,8 +248,8 @@ class ContactController {
 
       const [result] = await pool.query(
         `INSERT INTO tb_web_contact (org_code, request_type, full_name, email, phone, subject, message, metadata_json, resume_url, status, is_read)
-         VALUES ('taiton', 'job_application', ?, ?, ?, ?, ?, ?, ?, 'new', 0)`,
-        [candidateName, candidateEmail, candidatePhone, subject, details, JSON.stringify(metadata), resumeUrl || resume_url || null]
+         VALUES (?, 'job_application', ?, ?, ?, ?, ?, ?, ?, 'new', 0)`,
+        [config.orgCode, candidateName, candidateEmail, candidatePhone, subject, details, JSON.stringify(metadata), resumeUrl || resume_url || null]
       );
 
       return res.status(201).json({
